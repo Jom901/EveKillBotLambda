@@ -3,6 +3,7 @@ from dataclasses import dataclass
 import requests
 
 ESI_BASE = "https://esi.evetech.net/latest"
+ZKB_BASE = "https://zkillboard.com/api"
 PAGE_SIZE = 3
 
 
@@ -58,12 +59,12 @@ def get_kills_page(character_id: int, offset: int) -> KillsPage:
 
 
 def _get_killmail_stubs(character_id: int) -> list[dict]:
-    resp = requests.get(f"{ESI_BASE}/characters/{character_id}/killmails/recent/")
+    resp = requests.get(f"{ZKB_BASE}/kills/characterID/{character_id}/")
     _check(resp)
-    stubs = resp.json()
-    if not stubs:
+    data = resp.json()
+    if not data:
         raise NoKillsError("Character has no recent kills")
-    return stubs
+    return [{"killmail_id": e["killmail_id"], "killmail_hash": e["zkb"]["hash"]} for e in data]
 
 
 def _get_killmail_detail(killmail_id: int, killmail_hash: str) -> dict:

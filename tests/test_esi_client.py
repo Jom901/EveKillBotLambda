@@ -3,6 +3,7 @@ import pytest
 
 from esi_client import (
     ESI_BASE,
+    ZKB_BASE,
     PAGE_SIZE,
     CharacterNotFoundError,
     ESIError,
@@ -44,8 +45,8 @@ def _killmail(killmail_id=KILLMAIL_ID, killmail_hash=KILLMAIL_HASH, system_id=SY
     }
 
 
-def _stub(killmail_id=KILLMAIL_ID, killmail_hash=KILLMAIL_HASH):
-    return {"killmail_id": killmail_id, "killmail_hash": killmail_hash}
+def _zkb_stub(killmail_id=KILLMAIL_ID, killmail_hash=KILLMAIL_HASH):
+    return {"killmail_id": killmail_id, "zkb": {"hash": killmail_hash, "totalValue": 0.0}}
 
 
 FULL_NAMES = [
@@ -95,8 +96,8 @@ def test_resolve_character_id_esi_error():
 
 @rsps.activate
 def test_get_kills_page_returns_all_fields():
-    rsps.add(rsps.GET, f"{ESI_BASE}/characters/{CHARACTER_ID}/killmails/recent/",
-             json=[_stub()])
+    rsps.add(rsps.GET, f"{ZKB_BASE}/kills/characterID/{CHARACTER_ID}/",
+             json=[_zkb_stub()])
     rsps.add(rsps.GET, f"{ESI_BASE}/killmails/{KILLMAIL_ID}/{KILLMAIL_HASH}/",
              json=_killmail())
     _register_system_chain()
@@ -123,8 +124,8 @@ def test_get_kills_page_returns_all_fields():
 @rsps.activate
 def test_get_kills_page_single_names_call():
     """All IDs (chars, corps, ships, systems, regions) resolved in one /universe/names/ call."""
-    rsps.add(rsps.GET, f"{ESI_BASE}/characters/{CHARACTER_ID}/killmails/recent/",
-             json=[_stub()])
+    rsps.add(rsps.GET, f"{ZKB_BASE}/kills/characterID/{CHARACTER_ID}/",
+             json=[_zkb_stub()])
     rsps.add(rsps.GET, f"{ESI_BASE}/killmails/{KILLMAIL_ID}/{KILLMAIL_HASH}/",
              json=_killmail())
     _register_system_chain()
@@ -138,8 +139,8 @@ def test_get_kills_page_single_names_call():
 
 @rsps.activate
 def test_get_kills_page_full_page_of_three():
-    stubs = [_stub(100001, "hash1"), _stub(100002, "hash2"), _stub(100003, "hash3")]
-    rsps.add(rsps.GET, f"{ESI_BASE}/characters/{CHARACTER_ID}/killmails/recent/",
+    stubs = [_zkb_stub(100001, "hash1"), _zkb_stub(100002, "hash2"), _zkb_stub(100003, "hash3")]
+    rsps.add(rsps.GET, f"{ZKB_BASE}/kills/characterID/{CHARACTER_ID}/",
              json=stubs)
     for km_id, km_hash in [(100001, "hash1"), (100002, "hash2"), (100003, "hash3")]:
         rsps.add(rsps.GET, f"{ESI_BASE}/killmails/{km_id}/{km_hash}/",
@@ -155,9 +156,9 @@ def test_get_kills_page_full_page_of_three():
 
 @rsps.activate
 def test_get_kills_page_offset_skips_earlier_kills():
-    stubs = [_stub(100001, "hash1"), _stub(100002, "hash2"), _stub(100003, "hash3"),
-             _stub(100004, "hash4"), _stub(100005, "hash5")]
-    rsps.add(rsps.GET, f"{ESI_BASE}/characters/{CHARACTER_ID}/killmails/recent/",
+    stubs = [_zkb_stub(100001, "hash1"), _zkb_stub(100002, "hash2"), _zkb_stub(100003, "hash3"),
+             _zkb_stub(100004, "hash4"), _zkb_stub(100005, "hash5")]
+    rsps.add(rsps.GET, f"{ZKB_BASE}/kills/characterID/{CHARACTER_ID}/",
              json=stubs)
     # Only kills at offset 3 and 4 should be fetched
     rsps.add(rsps.GET, f"{ESI_BASE}/killmails/100004/hash4/", json=_killmail(100004, "hash4"))
@@ -178,8 +179,8 @@ def test_get_kills_page_offset_skips_earlier_kills():
 def test_get_kills_page_npc_victim_has_no_character_id():
     km = _killmail()
     del km["victim"]["character_id"]
-    rsps.add(rsps.GET, f"{ESI_BASE}/characters/{CHARACTER_ID}/killmails/recent/",
-             json=[_stub()])
+    rsps.add(rsps.GET, f"{ZKB_BASE}/kills/characterID/{CHARACTER_ID}/",
+             json=[_zkb_stub()])
     rsps.add(rsps.GET, f"{ESI_BASE}/killmails/{KILLMAIL_ID}/{KILLMAIL_HASH}/", json=km)
     _register_system_chain()
     names_without_char = [e for e in FULL_NAMES if e["id"] != CHARACTER_ID]
@@ -195,31 +196,31 @@ def test_get_kills_page_npc_victim_has_no_character_id():
 # ---------------------------------------------------------------------------
 
 @rsps.activate
-def test_no_kills_when_recent_returns_empty():
-    rsps.add(rsps.GET, f"{ESI_BASE}/characters/{CHARACTER_ID}/killmails/recent/", json=[])
+def test_no_kills_when_zkb_returns_empty():
+    rsps.add(rsps.GET, f"{ZKB_BASE}/kills/characterID/{CHARACTER_ID}/", json=[])
     with pytest.raises(NoKillsError):
         get_kills_page(CHARACTER_ID, 0)
 
 
 @rsps.activate
 def test_no_kills_when_offset_exceeds_available():
-    rsps.add(rsps.GET, f"{ESI_BASE}/characters/{CHARACTER_ID}/killmails/recent/",
-             json=[_stub()])
+    rsps.add(rsps.GET, f"{ZKB_BASE}/kills/characterID/{CHARACTER_ID}/",
+             json=[_zkb_stub()])
     with pytest.raises(NoKillsError):
         get_kills_page(CHARACTER_ID, offset=10)
 
 
 @rsps.activate
-def test_esi_error_on_killmails_recent():
-    rsps.add(rsps.GET, f"{ESI_BASE}/characters/{CHARACTER_ID}/killmails/recent/", status=502)
+def test_zkb_error_on_kills_list():
+    rsps.add(rsps.GET, f"{ZKB_BASE}/kills/characterID/{CHARACTER_ID}/", status=502)
     with pytest.raises(ESIError):
         get_kills_page(CHARACTER_ID, 0)
 
 
 @rsps.activate
 def test_esi_error_on_killmail_detail():
-    rsps.add(rsps.GET, f"{ESI_BASE}/characters/{CHARACTER_ID}/killmails/recent/",
-             json=[_stub()])
+    rsps.add(rsps.GET, f"{ZKB_BASE}/kills/characterID/{CHARACTER_ID}/",
+             json=[_zkb_stub()])
     rsps.add(rsps.GET, f"{ESI_BASE}/killmails/{KILLMAIL_ID}/{KILLMAIL_HASH}/", status=500)
     with pytest.raises(ESIError):
         get_kills_page(CHARACTER_ID, 0)
@@ -227,8 +228,8 @@ def test_esi_error_on_killmail_detail():
 
 @rsps.activate
 def test_esi_error_on_names_resolution():
-    rsps.add(rsps.GET, f"{ESI_BASE}/characters/{CHARACTER_ID}/killmails/recent/",
-             json=[_stub()])
+    rsps.add(rsps.GET, f"{ZKB_BASE}/kills/characterID/{CHARACTER_ID}/",
+             json=[_zkb_stub()])
     rsps.add(rsps.GET, f"{ESI_BASE}/killmails/{KILLMAIL_ID}/{KILLMAIL_HASH}/",
              json=_killmail())
     _register_system_chain()
