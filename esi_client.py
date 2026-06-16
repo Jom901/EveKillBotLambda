@@ -30,6 +30,7 @@ class KillData:
     system_name: str
     region_name: str
     attacker_count: int
+    is_loss: bool = False
 
 
 @dataclass
@@ -54,16 +55,16 @@ def get_kills_page(character_id: int, offset: int) -> KillsPage:
     if not page_stubs:
         raise NoKillsError(f"No kills at offset {offset}")
     details = [_get_killmail_detail(s["killmail_id"], s["killmail_hash"]) for s in page_stubs]
-    kills = _build_kill_data(details)
+    kills = _build_kill_data(details, character_id)
     return KillsPage(kills=kills, total_available=len(stubs), offset=offset)
 
 
 def _get_killmail_stubs(character_id: int) -> list[dict]:
-    resp = requests.get(f"{ZKB_BASE}/kills/characterID/{character_id}/")
+    resp = requests.get(f"{ZKB_BASE}/characterID/{character_id}/")
     _check(resp)
     data = resp.json()
     if not data:
-        raise NoKillsError("Character has no recent kills")
+        raise NoKillsError("Character has no recent kills or losses")
     return [{"killmail_id": e["killmail_id"], "killmail_hash": e["zkb"]["hash"]} for e in data]
 
 
@@ -73,7 +74,7 @@ def _get_killmail_detail(killmail_id: int, killmail_hash: str) -> dict:
     return resp.json()
 
 
-def _build_kill_data(details: list[dict]) -> list[KillData]:
+def _build_kill_data(details: list[dict], character_id: int) -> list[KillData]:
     ids: set[int] = set()
     system_ids: set[int] = set()
 
@@ -102,6 +103,7 @@ def _build_kill_data(details: list[dict]) -> list[KillData]:
             system_name=name_map.get(km["solar_system_id"], "Unknown System"),
             region_name=name_map.get(system_to_region.get(km["solar_system_id"]), "Unknown Region"),
             attacker_count=len(km["attackers"]),
+            is_loss=km["victim"].get("character_id") == character_id,
         )
         for km in details
     ]
