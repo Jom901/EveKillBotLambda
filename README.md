@@ -4,6 +4,9 @@ A Discord slash command bot that looks up recent kills and losses for any EVE On
 
 **Command:** `/kills <character_name>`
 
+<img width="893" height="608" alt="image" src="https://github.com/user-attachments/assets/e6965bf0-c918-4b5e-b384-20461044ea8c" />
+
+
 Results are shown as paginated Discord embeds (3 per page) with Next/Previous buttons. Kills are green, losses are red.
 
 ---
